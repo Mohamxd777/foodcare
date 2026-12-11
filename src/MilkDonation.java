@@ -1,5 +1,12 @@
 
-public class MilkDonation {
+public class MilkDonation implements Donation {
+    public String getDisplayName() { return "Powdered milk"; }
+    public String getCategory() { return "Milk"; }
+    public double getAmount() { return getPowderQuantity(); }
+    public String getUnit() { return "kg"; }
+    public String getImpact() { return calculateLiters() + " liters"; }
+    public String getStorageTip() { return "Keep sealed, dry and away from heat; follow the package instructions."; }
+
 
     private double powderQuantity;
 

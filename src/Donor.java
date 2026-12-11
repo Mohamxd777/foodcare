@@ -1,5 +1,8 @@
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
 
 public class Donor {
 
@@ -19,8 +22,8 @@ public class Donor {
 
     // Parameterized Constructor
     public Donor(String donorName, Destination destination) {
-        this.donorName = donorName;
-        this.destination = destination;
+        setDonorName(donorName);
+        setDestination(destination);
     }
 
     // Getters
@@ -32,12 +35,12 @@ public class Donor {
         return destination;
     }
 
-    public ArrayList<FoodItem> getDonations() {
-        return donations;
+    public List<FoodItem> getDonations() {
+        return Collections.unmodifiableList(donations);
     }
 
-    public ArrayList<MilkDonation> getMilkDonations() {
-        return milkDonations;
+    public List<MilkDonation> getMilkDonations() {
+        return Collections.unmodifiableList(milkDonations);
     }
 
     public int getRamadanMeals() {
@@ -46,26 +49,55 @@ public class Donor {
 
     // Setters
     public void setDonorName(String donorName) {
-        this.donorName = donorName;
+        if (donorName == null || donorName.trim().isEmpty() || donorName.contains("\n") || donorName.contains("\r"))
+            throw new IllegalArgumentException("Enter a donor name on one line.");
+        this.donorName = donorName.trim();
     }
 
     public void setDestination(Destination destination) {
-        this.destination = destination;
+        this.destination = Objects.requireNonNull(destination, "Destination is required.");
     }
 
     // Add Food Donation
     public void addDonation(FoodItem item) {
-        donations.add(item);
+        donations.add(Objects.requireNonNull(item));
     }
 
     // Add Milk Donation
     public void addMilkDonation(MilkDonation milk) {
-        milkDonations.add(milk);
+        milkDonations.add(Objects.requireNonNull(milk));
     }
 
     // Add Ramadan Donation
     public void addRamadanDonation(int meals) {
+        if (meals < 0 || meals > Integer.MAX_VALUE - ramadanMeals)
+            throw new IllegalArgumentException("Invalid Ramadan meal total.");
         ramadanMeals += meals;
+    }
+
+    public void updateFood(FoodItem oldItem, FoodItem replacement) {
+        int index = donations.indexOf(oldItem);
+        if (index < 0) throw new IllegalArgumentException("Donation no longer exists.");
+        donations.set(index, Objects.requireNonNull(replacement));
+    }
+    public void updateMilk(MilkDonation oldItem, MilkDonation replacement) {
+        int index = milkDonations.indexOf(oldItem);
+        if (index < 0) throw new IllegalArgumentException("Donation no longer exists.");
+        milkDonations.set(index, Objects.requireNonNull(replacement));
+    }
+    public void removeFood(FoodItem item) { donations.remove(item); }
+    public void removeMilk(MilkDonation item) { milkDonations.remove(item); }
+    public void setRamadanMeals(int meals) {
+        if (meals < 0) throw new IllegalArgumentException("Meals cannot be negative.");
+        ramadanMeals = meals;
+    }
+    public void replaceWith(Donor other) {
+        if (other == this) return;
+        setDonorName(other.getDonorName());
+        setDestination(other.getDestination());
+        donations.clear(); donations.addAll(other.getDonations());
+        milkDonations.clear(); milkDonations.addAll(other.getMilkDonations());
+        ramadanMeals = other.getRamadanMeals();
     }
 
     // Calculate Food Meals

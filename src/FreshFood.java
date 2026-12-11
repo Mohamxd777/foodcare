@@ -13,6 +13,8 @@ public class FreshFood extends FoodItem implements Donatable {
         return getQuantity() * 3;
     }
 
+    public String getCategory() { return "Fresh"; }
+
     // interface
     @Override
     public String getStorageTip() {

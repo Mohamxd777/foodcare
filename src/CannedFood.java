@@ -13,6 +13,8 @@ public class CannedFood extends FoodItem implements Donatable {
         return getQuantity() * 2;
     }
 
+    public String getCategory() { return "Canned"; }
+
     // interface
     @Override
     public String getStorageTip() {

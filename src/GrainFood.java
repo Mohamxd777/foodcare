@@ -14,6 +14,8 @@ public class GrainFood extends FoodItem implements Donatable {
         return getQuantity() * 4;
     }
 
+    public String getCategory() { return "Grain"; }
+
     // interface
 
     @Override

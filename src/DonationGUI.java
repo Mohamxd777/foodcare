@@ -15,6 +15,10 @@ public class DonationGUI extends JFrame {
 
     // Main application data
     private Donor donor;
+    private DonationService service;
+    private DonationManagerPanel manager;
+    private JLabel profileSummary;
+    private JTextArea reportPreview;
 
     // Screen management
     private CardLayout cardLayout;
@@ -36,44 +40,27 @@ public class DonationGUI extends JFrame {
 
     public DonationGUI() {
 
-        // Ask for donor information when the GUI starts
-        String donorName = JOptionPane.showInputDialog(
-                null,
-                "Enter donor name:",
-                "Donor Information",
-                JOptionPane.QUESTION_MESSAGE);
+        // Start immediately; the Donor Profile screen is always available for editing.
+        donor = new Donor();
 
-        if (donorName == null || donorName.trim().isEmpty()) {
-            donorName = "Guest";
-        }
-
-        String[] destinations = {
-                "General Sadaqah",
-                "Orphanage",
-                "Hospitals"
-        };
-
-        String selectedDestination = (String) JOptionPane.showInputDialog(
-                null,
-                "Choose donation destination:",
-                "Donation Destination",
-                JOptionPane.QUESTION_MESSAGE,
-                null,
-                destinations,
-                destinations[0]);
-
-        if (selectedDestination == null) {
-            selectedDestination = "General Sadaqah";
-        }
-
-        donor = new Donor(
-                donorName,
-                new Destination(selectedDestination));
-
+        service = new DonationService(donor,
+                new FileDonationRepository(java.nio.file.Paths.get("donations.txt")));
         setTitle("FoodCare - Donation Tracker");
         setSize(1050, 700);
         setMinimumSize(new Dimension(850, 600));
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            public void windowClosing(java.awt.event.WindowEvent event) {
+                if (!service.hasUnsavedChanges()) { dispose(); return; }
+                int choice = JOptionPane.showConfirmDialog(DonationGUI.this,
+                        "Save your changes before closing?", "Unsaved donations", JOptionPane.YES_NO_CANCEL_OPTION);
+                if (choice == JOptionPane.CANCEL_OPTION || choice == JOptionPane.CLOSED_OPTION) return;
+                if (choice == JOptionPane.YES_OPTION) {
+                    try { service.save(); } catch (java.io.IOException ex) { showError(ex.getMessage()); return; }
+                }
+                dispose();
+            }
+        });
         setLocationRelativeTo(null);
 
         getContentPane().setBackground(LIGHT_BG);
@@ -89,6 +76,10 @@ public class DonationGUI extends JFrame {
         contentPanel.add(createFoodScreen(), "Food");
         contentPanel.add(createRamadanScreen(), "Ramadan");
         contentPanel.add(createMilkScreen(), "Milk");
+        manager = new DonationManagerPanel(service, this::refreshDashboard);
+        contentPanel.add(manager, "Manager");
+        contentPanel.add(createProfileScreen(), "Profile");
+        contentPanel.add(createReportsScreen(), "Reports");
 
         add(contentPanel, BorderLayout.CENTER);
 
@@ -119,12 +110,15 @@ public class DonationGUI extends JFrame {
         sidebar.add(logo);
         sidebar.add(Box.createVerticalStrut(5));
         sidebar.add(subtitle);
-        sidebar.add(Box.createVerticalStrut(45));
+        sidebar.add(Box.createVerticalStrut(20));
 
         addNavButton(sidebar, "Dashboard", "Dashboard");
         addNavButton(sidebar, "Food Meals", "Food");
         addNavButton(sidebar, "Ramadan Boxes", "Ramadan");
         addNavButton(sidebar, "Milk Donations", "Milk");
+        addNavButton(sidebar, "Manage Donations", "Manager");
+        addNavButton(sidebar, "Donor Profile", "Profile");
+        addNavButton(sidebar, "Reports & Export", "Reports");
 
         sidebar.add(Box.createVerticalGlue());
 
@@ -136,7 +130,7 @@ public class DonationGUI extends JFrame {
         loadButton.addActionListener(e -> loadDonations());
         sidebar.add(loadButton);
 
-        JLabel footer = new JLabel("FoodCare © 2026");
+        JLabel footer = new JLabel("FoodCare \u00a9 2026");
         footer.setForeground(new Color(175, 210, 192));
         footer.setFont(new Font("Arial", Font.PLAIN, 11));
         footer.setBorder(new EmptyBorder(20, 5, 5, 5));
@@ -168,9 +162,9 @@ public class DonationGUI extends JFrame {
         button.setForeground(WHITE);
         button.setBackground(DARK_GREEN);
         button.setFocusPainted(false);
-        button.setBorder(new EmptyBorder(14, 12, 14, 12));
+        button.setBorder(new EmptyBorder(10, 12, 10, 12));
         button.setAlignmentX(Component.LEFT_ALIGNMENT);
-        button.setMaximumSize(new Dimension(200, 48));
+        button.setMaximumSize(new Dimension(200, 42));
         button.setCursor(new Cursor(Cursor.HAND_CURSOR));
 
         return button;
@@ -248,7 +242,7 @@ public class DonationGUI extends JFrame {
         chartTitle.setForeground(DARK_GREEN);
 
         JLabel chartSubtitle = new JLabel(
-                "Compare the number of donation records in each category");
+                "Food and milk records; Ramadan shows whether meals are recorded");
         chartSubtitle.setFont(new Font("Arial", Font.PLAIN, 12));
         chartSubtitle.setForeground(Color.GRAY);
 
@@ -539,7 +533,7 @@ public class DonationGUI extends JFrame {
                 item = new CannedFood(name, quantity);
             }
 
-            donor.addDonation(item);
+            service.addFood(item);
 
             JOptionPane.showMessageDialog(this,
                     "Food donation added successfully!");
@@ -570,7 +564,7 @@ public class DonationGUI extends JFrame {
 
             MilkDonation milk = new MilkDonation(quantity);
 
-            donor.addMilkDonation(milk);
+            service.addMilk(milk);
 
             JOptionPane.showMessageDialog(this,
                     "Milk donation added successfully!\n"
@@ -607,7 +601,7 @@ public class DonationGUI extends JFrame {
             int boxes = box.calculateBoxes(meals);
             int remaining = box.calculateRemainingMeals(meals);
 
-            donor.addRamadanDonation(meals);
+            service.addRamadan(meals);
 
             JOptionPane.showMessageDialog(this,
                     "Ramadan donation added!\n"
@@ -686,6 +680,10 @@ public class DonationGUI extends JFrame {
 
     private void refreshDashboard() {
 
+        setTitle("FoodCare - Donation Tracker" + (service.hasUnsavedChanges() ? " *" : ""));
+        if (reportPreview != null) reportPreview.setText(service.report());
+        if (manager != null) manager.refresh();
+        if (profileSummary != null) profileSummary.setText("Donor: " + donor.getDonorName() + "  |  Destination: " + donor.getDestination());
         if (foodReportArea != null) foodReportArea.setText(getFoodReport());
         if (milkReportArea != null) milkReportArea.setText(getMilkReport());
         if (ramadanMealsLabel != null) {
@@ -720,7 +718,8 @@ public class DonationGUI extends JFrame {
     private void saveDonations() {
 
         try {
-            FileHandler.saveDonations(donor);
+            service.save();
+            refreshDashboard();
 
             JOptionPane.showMessageDialog(this,
                     "Donations saved successfully!");
@@ -734,7 +733,10 @@ public class DonationGUI extends JFrame {
     private void loadDonations() {
 
         try {
-            FileHandler.loadDonations(donor);
+            if (service.hasUnsavedChanges() && JOptionPane.showConfirmDialog(this,
+                    "Loading will replace unsaved changes. Continue?", "Load saved donations",
+                    JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+            service.load();
 
             refreshDashboard();
 
@@ -746,6 +748,51 @@ public class DonationGUI extends JFrame {
         }
     }
 
+
+    private JPanel createProfileScreen() {
+        JPanel panel = createPage("Donor Profile", "Update the donor and destination for this collection of donations.");
+        profileSummary = new JLabel(); profileSummary.setFont(new Font("Arial", Font.BOLD, 18));
+        panel.add(profileSummary, BorderLayout.CENTER);
+        JButton edit = createActionButton("Edit Donor Profile");
+        edit.addActionListener(e -> {
+            JTextField name = new JTextField(donor.getDonorName());
+            JTextField destination = new JTextField(donor.getDestination().getDestinationName());
+            JPanel form = new JPanel(new GridLayout(0,2,10,10));
+            form.add(new JLabel("Donor name")); form.add(name);
+            form.add(new JLabel("Destination")); form.add(destination);
+            if (JOptionPane.showConfirmDialog(this,form,"Donor Profile",JOptionPane.OK_CANCEL_OPTION,JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+                try { service.updateProfile(name.getText(),destination.getText()); refreshDashboard(); }
+                catch (IllegalArgumentException ex) { showError(ex.getMessage()); }
+            }
+        });
+        panel.add(edit, BorderLayout.SOUTH); return panel;
+    }
+
+    private JPanel createReportsScreen() {
+        JPanel panel = createPage("Reports & Export", "Preview a report, then export a UTF-8 text file.");
+        JTextArea report = createTextArea();
+        reportPreview = report;
+        report.setText(service.report());
+        panel.add(new JScrollPane(report), BorderLayout.CENTER);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT)); actions.setOpaque(false);
+        JButton preview = createActionButton("Refresh Preview");
+        preview.addActionListener(e -> report.setText(service.report()));
+        JButton export = createActionButton("Export Report");
+        export.addActionListener(e -> {
+            JFileChooser chooser = new JFileChooser(); chooser.setSelectedFile(new java.io.File("FoodCare-report.txt"));
+            if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
+            java.nio.file.Path path = chooser.getSelectedFile().toPath();
+            if (java.nio.file.Files.exists(path) && JOptionPane.showConfirmDialog(this,
+                    "Replace the existing report?", "Export Report", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+            try {
+                java.nio.file.Files.write(path, service.report().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                report.setText(service.report());
+                JOptionPane.showMessageDialog(this,"Report exported to " + path.toAbsolutePath());
+            } catch (java.io.IOException ex) { showError(ex.getMessage()); }
+        });
+        actions.add(preview); actions.add(export); panel.add(actions, BorderLayout.SOUTH);
+        return panel;
+    }
 
     // ================= ERROR MESSAGE =================
 

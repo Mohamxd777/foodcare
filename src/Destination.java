@@ -14,7 +14,7 @@ public class Destination {
     }
 
     public void setDestinationName(String destinationName) {
-        if (destinationName == null || destinationName.trim().isEmpty()) {
+        if (destinationName == null || destinationName.trim().isEmpty() || destinationName.contains("\n") || destinationName.contains("\r")) {
             throw new IllegalArgumentException("Invalid destination");
         } else {
             this.destinationName = destinationName;
