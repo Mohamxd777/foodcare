@@ -1,0 +1,5 @@
+/bin/
+*.class
+/donations.txt
+/donations-*.tmp
+/.metadata/
