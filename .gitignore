@@ -1,5 +1,15 @@
 /bin/
+/data/
 *.class
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
 /donations.txt
 /donations-*.tmp
 /.metadata/
+/javac.*.args
+
+/bin-tests/
+
+/build/
